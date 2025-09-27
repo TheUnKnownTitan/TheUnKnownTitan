@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>YouTube Channel Viewer — TheUnKnownTitan (example)</title>
+<style>
+  :root{--bg:#071227;--card:#0f2330;--muted:#9fb0c7;--accent:#ffcc00}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,var(--bg),#021018);color:#e8f9ff;padding:18px}
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;gap:12px;align-items:center}
+  header img{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#000}
+  h1{margin:0;color:var(--accent);font-size:20px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+  .card{background:linear-gradient(180deg,var(--card),#071827);padding:14px;border-radius:10px;margin-top:14px;border:1px solid rgba(255,255,255,0.03)}
+  label{display:block;margin-top:8px;color:var(--muted);font-size:13px}
+  input[type="text"], input[type="password"]{width:100%;padding:10px;border-radius:8px;border:none;background:rgba(255,255,255,0.02);color:inherit}
+  button{margin-top:10px;padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:#111;font-weight:700;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+  .video-card{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+  .thumbnail{width:100%;border-radius:6px;display:block}
+  .vtitle{font-weight:700;margin:8px 0 4px 0}
+  .vmeta{color:var(--muted);font-size:13px}
+  a.vidlink{text-decoration:none;color:inherit}
+  .small{font-size:13px;color:var(--muted)}
+  footer{color:var(--muted);text-align:center;margin-top:18px;font-size:13px}
+  @media(max-width:600px){ header{flex-direction:column;align-items:flex-start} }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="https://via.placeholder.com/150x84?text=Channel" alt="channel">
+      <div>
+        <h1>YouTube Channel Viewer</h1>
+        <p class="lead">Enter a channel handle (e.g. <code>@TheUnKnownTitan</code>) or channel name and your YouTube API key to show recent uploads.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <label for="apiKey">YouTube API Key (paste here):</label>
+      <input id="apiKey" type="password" placeholder="Paste your API key here (keeps it hidden on screen)" />
+
+      <label for="channelInput">Channel handle or name (examples: <code>@TheUnKnownTitan</code>):</label>
+      <input id="channelInput" type="text" placeholder="@TheUnKnownTitan" />
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="fetchBtn">Fetch channel videos</button>
+        <button id="clearBtn" style="background:transparent;color:var(--accent);border:1px solid rgba(255,255,255,0.04)">Clear</button>
+      </div>
+
+      <div id="status" style="margin-top:10px" class="small"></div>
+    </div>
+
+    <div id="channelCard" class="card" style="display:none">
+      <div style="display:flex;gap:12px;align-items:center">
+        <img id="channelThumb" src="" alt="" style="width:96px;height:64px;border-radius:8px;object-fit:cover;background:#000">
+        <div>
+          <div id="channelTitle" style="font-weight:800"></div>
+          <div id="channelDesc" class="small" style="max-width:680px"></div>
+          <div style="margin-top:6px"><a id="ytChannelUrl" href="#" target="_blank" style="color:var(--accent);font-weight:700">Open on YouTube</a></div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:12px;color:var(--accent)">Recent uploads</h3>
+      <div id="videosGrid" class="grid"></div>
+    </div>
+
+    <div class="card" id="howTo">
+      <h3 style="color:var(--accent)">About this viewer</h3>
+      <p class="small">This page uses the YouTube Data API v3 to find a channel and list its uploads. When you click a video thumbnail it opens YouTube directly (so the video plays on YouTube). You need a YouTube API key to use this page. See instructions in the text below.</p>
+
+      <h4 style="margin-top:8px">How to get an API key</h4>
+      <ol class="small">
+        <li>Go to Google Cloud Console, create/select a project.</li>
+        <li>Enable <strong>YouTube Data API v3</strong> for that project.</li>
+        <li>Create an API key under <em>APIs &amp; Services → Credentials → Create Credentials → API key</em>.</li>
+        <li>Paste that API key into the field at the top of this page. (For personal/testing only — do not publish your key.)</li>
+      </ol>
+
+      <h4 style="margin-top:8px">How to publish this page publicly (quick)</h4>
+      <ol class="small">
+        <li>Create a GitHub account and a new repository; upload this file as <code>index.html</code>. Enable GitHub Pages in repository settings — your site will be served at <code>https://yourusername.github.io/reponame/</code>.</li>
+        <li>Or drag &amp; drop the file to <a href="https://app.netlify.com/drop" target="_blank" style="color:var(--accent)">Netlify Drop</a> for instant hosting.</li>
+        <li>When publishing publicly, <strong>do not include your API key</strong> in the file. Instead use a server or a serverless function to keep the key secret.</li>
+      </ol>
+    </div>
+
+    <footer>Made for you — paste into Notepad and open locally. If you want, I can also produce a version that does not require an API key by generating static thumbnails for one channel.</footer>
+  </div>
+
+<script>
+/*
+  Client-side steps:
+  1) Use "search.list" with type=channel & q=<channelInput> to find the channelId.
+  2) Use "channels.list?part=snippet,contentDetails&id=<channelId>" to get uploads playlist id.
+  3) Use "playlistItems.list?part=snippet&playlistId=<uploadsPlaylistId>" to get video items.
+  4) Render thumbnails and links to https://www.youtube.com/watch?v=<videoId>
+*/
+
+// Small helpers
+function qs(id){ return document.getElementById(id); }
+function setStatus(msg, isError=false){ qs('status').innerText = msg; qs('status').style.color = isError ? '#ff9999' : '#9fb0c7'; }
+
+async function callYouTube(path, params, apiKey){
+  const base = 'https://www.googleapis.com/youtube/v3/' + path;
+  params.key = apiKey;
+  const url = base + '?' + new URLSearchParams(params).toString();
+  const resp = await fetch(url);
+  if(!resp.ok) throw new Error('YouTube API error: ' + resp.status + ' ' + resp.statusText);
+  return resp.json();
+}
+
+async function fetchChannelAndVideos(){
+  const apiKey = qs('apiKey').value.trim();
+  const q = qs('channelInput').value.trim();
+  if(!apiKey){ alert('Please paste your YouTube API key first.'); return; }
+  if(!q){ alert('Please enter a channel handle or name.'); return; }
+
+  setStatus('Searching channel...');
+
+  try{
+    // 1) Find channelId via search.list (type=channel)
+    const searchRes = await callYouTube('search', {part:'snippet', q: q, type: 'channel', maxResults: 1}, apiKey);
+    if(!searchRes.items || searchRes.items.length === 0){
+      setStatus('Channel not found via search. Try exact handle (e.g. @TheUnKnownTitan) or channel name.', true);
+      return;
+    }
+    const channelId = searchRes.items[0].snippet.channelId || searchRes.items[0].id.channelId || searchRes.items[0].id;
+    // 2) Get channel details & uploads playlist id
+    const ch = await callYouTube('channels', {part:'snippet,contentDetails', id: channelId}, apiKey);
+    if(!ch.items || ch.items.length === 0){ setStatus('Could not load channel details.', true); return; }
+    const channel = ch.items[0];
+    const title = channel.snippet.title;
+    const desc = channel.snippet.description || '';
+    const thumb = channel.snippet.thumbnails && (channel.snippet.thumbnails.medium?.url || channel.snippet.thumbnails.default?.url) || '';
+    const uploadsPlaylist = channel.contentDetails.relatedPlaylists.uploads;
+
+    // show channel header
+    qs('channelTitle').innerText = title;
+    qs('channelDesc').innerText = (desc.length>200) ? desc.slice(0,200)+'...' : desc;
+    qs('channelThumb').src = thumb || 'https://via.placeholder.com/160x90?text=Channel';
+    qs('ytChannelUrl').href = 'https://www.youtube.com/channel/' + channelId;
+
+    qs('channelCard').style.display = 'block';
+    setStatus('Loading latest uploads...');
+
+    // 3) Get playlist items (videos)
+    const vids = await callYouTube('playlistItems', {part:'snippet,contentDetails', playlistId: uploadsPlaylist, maxResults: 24}, apiKey);
+    if(!vids.items || vids.items.length === 0){
+      setStatus('No uploads found for this channel.', true);
+      qs('videosGrid').innerHTML = '';
+      return;
+    }
+
+    // Render video grid
+    const grid = qs('videosGrid');
+    grid.innerHTML = '';
+    vids.items.forEach(item=>{
+      const snip = item.snippet;
+      const videoId = snip.resourceId && snip.resourceId.videoId;
+      const title = snip.title;
+      const thumb = (snip.thumbnails && (snip.thumbnails.medium?.url || snip.thumbnails.default?.url)) || '';
+      const pub = new Date(snip.publishedAt).toLocaleDateString();
+      const videoUrl = 'https://www.youtube.com/watch?v=' + videoId + (qs('channelInput').value.trim().startsWith('@') ? '&list=UU' + channelId.substring(2) : '');
+
+      const a = document.createElement('a');
+      a.className = 'vidlink';
+      a.href = videoUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.innerHTML = `
+        <div class="video-card">
+          <img class="thumbnail" src="${thumb}" alt="${title}" />
+          <div class="vtitle">${title}</div>
+          <div class="vmeta">${pub}</div>
+        </div>
+      `;
+      grid.appendChild(a);
+    });
+
+    setStatus('Loaded ' + vids.items.length + ' videos. Click any thumbnail to open the video on YouTube.');
+  }catch(err){
+    console.error(err);
+    setStatus('Error: ' + (err.message || err.toString()), true);
+  }
+}
+
+qs('fetchBtn').addEventListener('click', fetchChannelAndVideos);
+qs('clearBtn').addEventListener('click', ()=>{
+  qs('apiKey').value = '';
+  qs('channelInput').value = '';
+  qs('channelCard').style.display = 'none';
+  qs('videosGrid').innerHTML = '';
+  setStatus('');
+});
+</script>
+</body>
+</html>
